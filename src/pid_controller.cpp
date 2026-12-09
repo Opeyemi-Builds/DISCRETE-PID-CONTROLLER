@@ -29,7 +29,22 @@ double PIDController::update(double setpoint, double measurement) {
     // P
     const double p_term = config_.kp * error;
 
-    const double output = p_term;
+    // D. Nothing to differentiate on the first call, so it starts at zero.
+    double d_term = 0.0;
+    if (first_update_) {
+        prev_measurement_ = measurement;
+        prev_error_ = error;
+        first_update_ = false;
+    } else {
+        // Derivative of y (negated) rather than of e. This is the whole reason
+        // a setpoint step doesn't produce a spike in the output.
+        const double d_raw = derivative_on_measurement_
+                                 ? -config_.kd * (measurement - prev_measurement_) / config_.ts
+                                 : config_.kd * (error - prev_error_) / config_.ts;
+        d_term = d_raw;
+    }
+
+    const double output = p_term + d_term;
 
     prev_measurement_ = measurement;
     prev_error_ = error;
