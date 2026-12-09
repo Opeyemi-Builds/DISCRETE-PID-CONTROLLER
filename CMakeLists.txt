@@ -17,3 +17,9 @@ if(MSVC)
 else()
     target_compile_options(pid PRIVATE -Wall -Wextra -Wpedantic)
 endif()
+
+enable_testing()
+
+add_executable(pid_tests tests/test_pid_controller.cpp)
+target_link_libraries(pid_tests PRIVATE pid)
+add_test(NAME pid_unit_tests COMMAND pid_tests)
