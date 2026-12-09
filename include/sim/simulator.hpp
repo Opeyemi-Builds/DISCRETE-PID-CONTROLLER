@@ -20,6 +20,7 @@ struct Scenario {
     double sp_final = 0.0;
     double t_step = 0.0;
     double t_end = 0.0;
+    double noise_sigma = 0.0; // standard deviation of additive Gaussian noise
 };
 
 // Closed loop over [0, t_end] with a step in the setpoint at t_step.
