@@ -1,0 +1,79 @@
+// Unit tests for PIDController. No framework: a tiny registry plus a check()
+// that records failures, so the binary exits non-zero if anything breaks.
+
+#include "pid/pid_controller.hpp"
+
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace {
+
+using TestFn = void (*)();
+
+struct TestCase {
+    const char* name;
+    TestFn fn;
+};
+
+std::vector<TestCase>& registry() {
+    static std::vector<TestCase> cases;
+    return cases;
+}
+
+struct Registrar {
+    Registrar(const char* name, TestFn fn) { registry().push_back({name, fn}); }
+};
+
+int failures = 0;
+
+void check(bool ok, const char* what, int line) {
+    if (!ok) {
+        std::cerr << "  FAIL (line " << line << "): " << what << '\n';
+        ++failures;
+    }
+}
+
+bool near(double a, double b, double tol) { return std::fabs(a - b) <= tol; }
+
+} // namespace
+
+#define TEST(name)                              \
+    static void name();                         \
+    static Registrar reg_##name(#name, name);   \
+    static void name()
+
+TEST(constructor_validation) {
+    bool threw = false;
+    try {
+        PIDController bad(1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 100.0);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    check(threw, "Ts = 0 must throw", __LINE__);
+
+    threw = false;
+    try {
+        PIDController bad(1.0, 0.0, 0.0, 0.1, 0.0, 100.0, 0.0);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    check(threw, "inverted output limits must throw", __LINE__);
+}
+
+int main() {
+    for (const auto& test : registry()) {
+        const int before = failures;
+        test.fn();
+        std::cout << (failures == before ? "[pass] " : "[FAIL] ") << test.name << '\n';
+    }
+
+    if (failures == 0) {
+        std::cout << "\nall tests passed\n";
+        return 0;
+    }
+    std::cerr << '\n' << failures << " check(s) failed\n";
+    return 1;
+}
