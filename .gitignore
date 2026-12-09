@@ -1,0 +1,17 @@
+# Build output
+build/
+bin/
+*.o
+*.obj
+*.exe
+pid_sim
+pid_tests
+
+# Simulation output
+*.csv
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
