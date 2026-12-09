@@ -41,7 +41,14 @@ double PIDController::update(double setpoint, double measurement) {
         const double d_raw = derivative_on_measurement_
                                  ? -config_.kd * (measurement - prev_measurement_) / config_.ts
                                  : config_.kd * (error - prev_error_) / config_.ts;
-        d_term = d_raw;
+        // One-pole low-pass, backward Euler: D = alpha*D_prev + (1-alpha)*raw
+        if (config_.tau > 0.0) {
+            const double alpha = config_.tau / (config_.tau + config_.ts);
+            d_filtered_ = alpha * d_filtered_ + (1.0 - alpha) * d_raw;
+        } else {
+            d_filtered_ = d_raw;
+        }
+        d_term = d_filtered_;
     }
 
     const double output = p_term + d_term;
