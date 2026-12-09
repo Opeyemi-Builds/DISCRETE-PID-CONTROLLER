@@ -23,6 +23,15 @@ void PIDController::validate() const {
     }
 }
 
+void PIDController::reset() {
+    integral_ = 0.0;
+    prev_measurement_ = 0.0;
+    prev_error_ = 0.0;
+    d_filtered_ = 0.0;
+    last_output_ = 0.0;
+    first_update_ = true;
+}
+
 double PIDController::update(double setpoint, double measurement) {
     const double error = setpoint - measurement;
 
