@@ -67,7 +67,7 @@ double PIDController::update(double setpoint, double measurement) {
         integral_ = integral_candidate;
     }
 
-    const double output = p_term + integral_ + d_term;
+    const double output = std::clamp(p_term + integral_ + d_term, config_.min_output, config_.max_output);
 
     prev_measurement_ = measurement;
     prev_error_ = error;
