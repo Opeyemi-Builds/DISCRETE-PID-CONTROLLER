@@ -107,3 +107,19 @@ TEST(integrator_accumulates) {
     for (int i = 0; i < 10; ++i) pid.update(1.0, 0.0);
     check(near(pid.integral(), 1.0, 1e-9), "I = Ki*Ts*e*N", __LINE__);
 }
+
+TEST(anti_windup_freezes_integral) {
+    PidConfig cfg;
+    cfg.kp = 10.0;
+    cfg.ki = 1.0;
+    cfg.kd = 0.0;
+    cfg.ts = 0.1;
+    cfg.tau = 0.0;
+    cfg.min_output = 0.0;
+    cfg.max_output = 100.0;
+
+    PIDController pid(cfg);
+    for (int i = 0; i < 100; ++i) pid.update(100.0, 0.0);
+    check(near(pid.integral(), 0.0, 1e-9), "integral frozen while saturated", __LINE__);
+    check(near(pid.lastOutput(), 100.0, 1e-9), "output clamped at the limit", __LINE__);
+}
