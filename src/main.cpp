@@ -1,22 +1,17 @@
-/**
- * @file main.cpp
- * @brief Standalone validation harness for the discrete PID controller.
- *
- * Simulates a first-order thermal plant and runs four scenarios that each
- * isolate one of the controller's features:
- *
- *   Test 1  Baseline step response        - does it track at all?
- *   Test 2  Derivative kick prevention    - derivative on measurement vs error
- *   Test 3  Anti-windup saturation        - conditional integration vs none
- *   Test 4  Sensor noise rejection        - filtered vs unfiltered D term
- *
- * Every scenario writes a CSV file (testN_*.csv) with the full time series.
- *
- * Build:  g++ -std=c++17 main.cpp PIDController.cpp -o pid_sim
- * Run:    ./pid_sim
- */
+// Test harness for the PID controller. Simulates a first-order heater and runs
+// four scenarios, each isolating one safeguard:
+//
+//   1. baseline step response        - does it track at all?
+//   2. derivative kick               - D on measurement vs D on error
+//   3. anti-windup                   - conditional integration vs none
+//   4. sensor noise                  - filtered vs unfiltered D term
+//
+// Each scenario dumps its time series to testN_*.csv.
+//
+//   g++ -std=c++17 main.cpp PIDController.cpp -o pid_sim
+//   ./pid_sim
 
-#include "PIDController.hpp"
+#include "pid/pid_controller.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -27,41 +22,35 @@
 #include <string>
 #include <vector>
 
-// ===========================================================================
-// Simulation constants
-// ===========================================================================
 namespace {
 
-constexpr double kTs = 0.1;        // Sample period [s]
-constexpr double kAmbient = 20.0;  // Ambient temperature [degC]
-constexpr double kPlantGain = 1.0; // Steady-state gain [degC per % output]
-constexpr double kPlantTau = 20.0; // Plant time constant [s]
+// Plant and loop parameters. Everything in seconds, temperatures in degC and
+// actuator output in percent.
+constexpr double kTs = 0.1;
+constexpr double kAmbient = 20.0;
+constexpr double kPlantGain = 1.0; // 100 % output settles at ambient + 100 degC
+constexpr double kPlantTau = 20.0;
 
-// Controller tuning used by every test unless stated otherwise.
+// Tuning shared by all four tests.
 constexpr double kKp = 2.0;
 constexpr double kKi = 0.1;
 constexpr double kKd = 0.5;
-constexpr double kTau = 0.5;       // Derivative filter time constant [s]
-constexpr double kMinOut = 0.0;    // Actuator lower limit [%]
-constexpr double kMaxOut = 100.0;  // Actuator upper limit [%]
+constexpr double kTau = 0.5;
+constexpr double kMinOut = 0.0;
+constexpr double kMaxOut = 100.0;
 
-// ===========================================================================
-// First-order thermal plant
-// ===========================================================================
-/**
- * Continuous model:  tau_p * dT/dt = K * u - (T - T_ambient)
- *
- * Discretised exactly (zero-order hold), which is unconditionally stable and
- * matches the continuous response at every sample instant:
- *
- *   T[k+1] = T_ss + (T[k] - T_ss) * exp(-Ts / tau_p),   T_ss = T_amb + K*u
- */
+// Heater: tau_p * dT/dt = K*u - (T - T_ambient).
+//
+// Discretised exactly rather than with a numerical step, so it stays stable at
+// any Ts and matches the continuous response at each sample:
+//
+//   T[k+1] = T_ss + (T[k] - T_ss) * exp(-Ts/tau_p),   T_ss = T_amb + K*u
 class ThermalPlant {
 public:
     ThermalPlant(double gain, double tau, double ambient, double ts)
         : gain_(gain), tau_(tau), ambient_(ambient), ts_(ts), temperature_(ambient) {}
 
-    /** @brief Apply a constant input over one sample period; return new temp. */
+    // Hold u for one sample period and return the new temperature.
     double step(double u) {
         const double t_ss = ambient_ + gain_ * u;
         temperature_ = t_ss + (temperature_ - t_ss) * std::exp(-ts_ / tau_);
@@ -79,9 +68,6 @@ private:
     double temperature_;
 };
 
-// ===========================================================================
-// Time-series container and metrics
-// ===========================================================================
 struct RunResult {
     std::vector<double> t;
     std::vector<double> setpoint;
@@ -99,17 +85,8 @@ struct Metrics {
     double mean_abs_du = 0.0;    // mean |u[k]-u[k-1]| over the last 20% of the run
 };
 
-/**
- * @brief Run one closed-loop simulation.
- * @param pid         Controller (state is reset before the run).
- * @param plant       Plant (state is reset before the run).
- * @param sp_initial  Setpoint before t_step.
- * @param sp_final    Setpoint from t_step onwards.
- * @param t_step      Time of the setpoint step [s].
- * @param t_end       Simulation length [s].
- * @param rng         Random engine for measurement noise.
- * @param noise_sigma Standard deviation of additive Gaussian noise (0 = off).
- */
+// Closed loop over [0, t_end] with a step in the setpoint at t_step.
+// The controller sees measurement + noise, the metrics see the clean signal.
 RunResult simulate(PIDController& pid, ThermalPlant& plant, double sp_initial,
                    double sp_final, double t_step, double t_end, std::mt19937& rng,
                    double noise_sigma) {
@@ -139,7 +116,6 @@ RunResult simulate(PIDController& pid, ThermalPlant& plant, double sp_initial,
     return r;
 }
 
-/** @brief Compute tracking and actuator metrics for a run. */
 Metrics analyse(const RunResult& r, double sp_final, double y_initial, double t_step) {
     Metrics m;
     const double step = sp_final - y_initial;
@@ -167,7 +143,8 @@ Metrics analyse(const RunResult& r, double sp_final, double y_initial, double t_
 
     for (double u : r.output) m.peak_output = std::max(m.peak_output, std::fabs(u));
 
-    // Actuator chatter over the last 20% of the run (steady state).
+    // Chatter is measured in steady state only: std dev of u and the mean
+    // sample-to-sample step, over the last 20% of the run.
     const std::size_t start = static_cast<std::size_t>(0.8 * r.output.size());
     double sum = 0.0;
     double sum_sq = 0.0;
@@ -187,9 +164,8 @@ Metrics analyse(const RunResult& r, double sp_final, double y_initial, double t_
     return m;
 }
 
-// ===========================================================================
-// Output helpers
-// ===========================================================================
+// Columns 1-4 are always time, setpoint, measurement, output; anything extra
+// (the comparison trace) is appended after them.
 void writeCsv(const std::string& path, const RunResult& r,
               const std::vector<std::string>& extra_headers,
               const std::vector<std::vector<double>>& extra_columns) {
@@ -303,7 +279,10 @@ int main() {
         std::cout << "  kick reduction            : "
                   << (peak_naive > 0.0 ? (1.0 - peak_ours / peak_naive) * 100.0 : 0.0) << " %\n";
 
-        writeCsv("test2_derivative_kick.csv", r_ours, {"output_naive"}, {r_naive.output});
+        // Export both controllers so the kick is visible in a spreadsheet:
+        // column 3 = our temperature, columns 5-6 = naive output/temperature.
+        writeCsv("test2_derivative_kick.csv", r_ours, {"output_naive", "measurement_naive"},
+                 {r_naive.output, r_naive.measurement});
     }
 
     // -----------------------------------------------------------------------
@@ -340,8 +319,9 @@ int main() {
                           : 0.0)
                   << " %\n";
 
-        writeCsv("test3_antiwindup.csv", r_clamped, {"output_no_antiwindup"},
-                 {r_windup.output});
+        writeCsv("test3_antiwindup.csv", r_clamped,
+                 {"output_no_antiwindup", "measurement_no_antiwindup"},
+                 {r_windup.output, r_windup.measurement});
     }
 
     // -----------------------------------------------------------------------
@@ -380,7 +360,8 @@ int main() {
                           : 0.0)
                   << " %\n";
 
-        writeCsv("test4_noise.csv", r_filt, {"output_unfiltered"}, {r_unf.output});
+        writeCsv("test4_noise.csv", r_filt, {"output_unfiltered", "measurement_unfiltered"},
+                 {r_unf.output, r_unf.measurement});
     }
 
     std::cout << '\n';
