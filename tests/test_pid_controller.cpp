@@ -77,3 +77,18 @@ int main() {
     std::cerr << '\n' << failures << " check(s) failed\n";
     return 1;
 }
+
+TEST(proportional_response) {
+    PidConfig cfg;
+    cfg.kp = 2.0;
+    cfg.ki = 0.0;
+    cfg.kd = 0.0;
+    cfg.ts = 0.1;
+    cfg.tau = 0.0;
+    cfg.min_output = -1e9;
+    cfg.max_output = 1e9;
+
+    PIDController pid(cfg);
+    check(near(pid.update(10.0, 0.0), 20.0, 1e-9), "P = Kp * e", __LINE__);
+    check(near(pid.update(10.0, 5.0), 10.0, 1e-9), "P follows the error", __LINE__);
+}
