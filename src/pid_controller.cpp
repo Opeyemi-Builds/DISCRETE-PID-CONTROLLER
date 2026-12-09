@@ -74,3 +74,29 @@ double PIDController::update(double setpoint, double measurement) {
     last_output_ = output;
     return output;
 }
+
+void PIDController::setConfig(const PidConfig& config) {
+    config_ = config;
+    validate();
+}
+
+void PIDController::setGains(double kp, double ki, double kd) {
+    config_.kp = kp;
+    config_.ki = ki;
+    config_.kd = kd;
+}
+
+void PIDController::setSampleTime(double ts) {
+    config_.ts = ts;
+    validate();
+}
+
+void PIDController::setDerivativeFilterTau(double tau) {
+    config_.tau = tau;
+}
+
+void PIDController::setOutputLimits(double min_output, double max_output) {
+    config_.min_output = min_output;
+    config_.max_output = max_output;
+    validate();
+}
