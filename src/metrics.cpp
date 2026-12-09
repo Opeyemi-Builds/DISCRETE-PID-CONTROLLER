@@ -32,6 +32,25 @@ Metrics analyse(const RunResult& result, double sp_final, double y_initial, doub
 
     for (double u : result.output) m.peak_output = std::max(m.peak_output, std::fabs(u));
 
+    // Chatter is measured in steady state only: std dev of u and the mean
+    // sample-to-sample step, over the last 20% of the run.
+    const std::size_t start = static_cast<std::size_t>(0.8 * result.output.size());
+    double sum = 0.0;
+    double sum_sq = 0.0;
+    double sum_du = 0.0;
+    std::size_t n = 0;
+    for (std::size_t k = start; k < result.output.size(); ++k) {
+        sum += result.output[k];
+        sum_sq += result.output[k] * result.output[k];
+        if (k > start) sum_du += std::fabs(result.output[k] - result.output[k - 1]);
+        ++n;
+    }
+    if (n > 0) {
+        const double mean = sum / static_cast<double>(n);
+        m.output_std = std::sqrt(std::max(0.0, sum_sq / static_cast<double>(n) - mean * mean));
+        m.mean_abs_du = (n > 1) ? sum_du / static_cast<double>(n - 1) : 0.0;
+    }
+
     return m;
 }
 
