@@ -51,8 +51,21 @@ double PIDController::update(double setpoint, double measurement) {
         d_term = d_filtered_;
     }
 
-    // I
-    integral_ += config_.ki * config_.ts * error;
+    // I, but only if it's going somewhere useful.
+    //
+    // Work out what the output would be with the new integral. If that's past a
+    // limit and the error is still pushing in the same direction, leave the
+    // accumulator alone. Once the error changes sign or the output comes back
+    // off the limit, integration resumes from where it stopped.
+    const double integral_candidate = integral_ + config_.ki * config_.ts * error;
+    const double u_candidate = p_term + integral_candidate + d_term;
+
+    const bool pushing_high = u_candidate > config_.max_output && error > 0.0;
+    const bool pushing_low = u_candidate < config_.min_output && error < 0.0;
+
+    if (!(anti_windup_enabled_ && (pushing_high || pushing_low))) {
+        integral_ = integral_candidate;
+    }
 
     const double output = p_term + integral_ + d_term;
 
