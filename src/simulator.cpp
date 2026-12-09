@@ -10,7 +10,10 @@ RunResult run(PIDController& pid, ThermalPlant& plant, const Scenario& scenario,
     pid.reset();
     plant.reset();
 
-    std::normal_distribution<double> noise(0.0, scenario.noise_sigma);
+    // A normal_distribution with stddev 0 is invalid (libstdc++ asserts on it),
+    // so only build a real one when noise is actually requested.
+    const bool noisy = scenario.noise_sigma > 0.0;
+    std::normal_distribution<double> noise(0.0, noisy ? scenario.noise_sigma : 1.0);
     const double ts = pid.config().ts;
     const int steps = static_cast<int>(std::lround(scenario.t_end / ts));
 
@@ -19,7 +22,7 @@ RunResult run(PIDController& pid, ThermalPlant& plant, const Scenario& scenario,
         const double sp = (t < scenario.t_step) ? scenario.sp_initial : scenario.sp_final;
 
         const double y_true = plant.temperature();
-        const double y_meas = y_true + (scenario.noise_sigma > 0.0 ? noise(rng) : 0.0);
+        const double y_meas = y_true + (noisy ? noise(rng) : 0.0);
 
         const double u = pid.update(sp, y_meas);
 
