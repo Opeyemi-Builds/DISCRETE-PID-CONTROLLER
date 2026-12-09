@@ -123,3 +123,19 @@ TEST(anti_windup_freezes_integral) {
     check(near(pid.integral(), 0.0, 1e-9), "integral frozen while saturated", __LINE__);
     check(near(pid.lastOutput(), 100.0, 1e-9), "output clamped at the limit", __LINE__);
 }
+
+TEST(no_derivative_kick) {
+    PidConfig cfg;
+    cfg.kp = 0.0;
+    cfg.ki = 0.0;
+    cfg.kd = 1.0;
+    cfg.ts = 0.1;
+    cfg.tau = 0.0;
+    cfg.min_output = -1e9;
+    cfg.max_output = 1e9;
+
+    PIDController pid(cfg);
+    pid.update(0.0, 0.0);
+    const double u = pid.update(100.0, 0.0);
+    check(near(u, 0.0, 1e-9), "a setpoint step must not reach the derivative", __LINE__);
+}
