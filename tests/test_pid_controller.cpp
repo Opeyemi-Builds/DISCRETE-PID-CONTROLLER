@@ -139,3 +139,22 @@ TEST(no_derivative_kick) {
     const double u = pid.update(100.0, 0.0);
     check(near(u, 0.0, 1e-9), "a setpoint step must not reach the derivative", __LINE__);
 }
+
+TEST(filter_attenuates_derivative) {
+    PidConfig cfg;
+    cfg.kp = 0.0;
+    cfg.ki = 0.0;
+    cfg.kd = 1.0;
+    cfg.ts = 0.1;
+    cfg.tau = 0.5;
+    cfg.min_output = -1e9;
+    cfg.max_output = 1e9;
+
+    PIDController pid(cfg);
+    pid.update(0.0, 0.0);
+    const double u = pid.update(0.0, 1.0);
+
+    const double alpha = 0.5 / (0.5 + 0.1);
+    const double expected = (1.0 - alpha) * (-1.0 * 1.0 / 0.1);
+    check(near(u, expected, 1e-9), "filter scales the raw derivative", __LINE__);
+}
