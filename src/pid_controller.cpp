@@ -100,3 +100,11 @@ void PIDController::setOutputLimits(double min_output, double max_output) {
     config_.max_output = max_output;
     validate();
 }
+
+void PIDController::setDerivativeOnMeasurement(bool enabled) {
+    derivative_on_measurement_ = enabled;
+}
+
+void PIDController::setAntiWindupEnabled(bool enabled) {
+    anti_windup_enabled_ = enabled;
+}
