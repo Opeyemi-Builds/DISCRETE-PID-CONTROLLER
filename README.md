@@ -109,14 +109,37 @@ u[k]     = clamp(u_raw[k], min_output, max_output)
 
 ```
 .
-├── PIDController.hpp   Controller class, full difference equations, API docs
-├── PIDController.cpp   Implementation of update(), reset(), setters
-├── main.cpp            Thermal plant simulator + 4 validation scenarios
-└── README.md           This document
+├── include/
+│   ├── pid/
+│   │   ├── pid_config.hpp        Tuning and limits
+│   │   └── pid_controller.hpp    Controller class and difference equations
+│   └── sim/
+│       ├── thermal_plant.hpp     First-order plant model
+│       ├── simulator.hpp         Closed-loop run loop
+│       ├── metrics.hpp           Tracking and chatter metrics
+│       └── csv_writer.hpp        Time-series export
+├── src/
+│   ├── pid_controller.cpp
+│   ├── thermal_plant.cpp
+│   ├── simulator.cpp
+│   ├── metrics.cpp
+│   ├── csv_writer.cpp
+│   └── main.cpp                  Scenario definitions and presentation
+├── tests/
+│   └── test_pid_controller.cpp   Unit tests
+├── docs/
+│   ├── DERIVATION.md             Where every equation comes from
+│   ├── TESTING.md                What each scenario isolates
+│   └── RESULTS.md                Measured numbers and interpretation
+├── .github/workflows/ci.yml
+├── CMakeLists.txt
+├── Makefile
+└── README.md
 ```
 
-The controller has **no dependency on the simulator**. `PIDController.hpp/.cpp` can be
-dropped into any firmware project as-is; `main.cpp` is only the test harness.
+The controller has **no dependency on the simulator**. `include/pid` and
+`src/pid_controller.cpp` can be dropped into any firmware project as-is; everything
+under `sim/` and `main.cpp` is the test harness.
 
 **Simulated plant.** A first-order thermal system:
 
@@ -134,19 +157,33 @@ T[k+1] = T_ss + (T[k] − T_ss) · exp(−Ts / tau_p),    T_ss = T_ambient + K·
 
 ## Build & Run
 
-Requires a C++17 compiler. No external libraries, no build system, no linking flags.
+Requires a C++17 compiler. No external libraries.
+
+**With CMake**
 
 ```bash
-g++ -std=c++17 main.cpp PIDController.cpp -o pid_sim
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+./build/pid_sim
+```
+
+**With the Makefile**
+
+```bash
+make          # builds the simulator and the tests
+make run      # runs all four scenarios
+make test     # runs the unit tests
+```
+
+**Directly, with no build system at all**
+
+```bash
+g++ -std=c++17 -Iinclude src/main.cpp src/*.cpp -o pid_sim
 ./pid_sim
 ```
 
-On Windows:
-
-```bash
-g++ -std=c++17 main.cpp PIDController.cpp -o pid_sim.exe
-pid_sim.exe
-```
+The simulator accepts `--test N` to run a single scenario (1–4) instead of all four.
 
 The program prints a metrics summary and writes four CSV files to the working
 directory:
@@ -164,7 +201,7 @@ comparison trace. Results are reproducible — the noise engine uses a fixed see
 ## Library Usage
 
 ```cpp
-#include "PIDController.hpp"
+#include "pid/pid_controller.hpp"
 
 //        Kp   Ki   Kd   Ts    tau   min   max
 PIDController pid(2.0, 0.1, 0.5, 0.1, 0.5, 0.0, 100.0);
@@ -175,12 +212,28 @@ double u = pid.update(setpoint, measurement);
 actuator_write(u);
 ```
 
+Or configure it in one piece:
+
+```cpp
+PidConfig cfg;
+cfg.kp = 2.0;
+cfg.ki = 0.1;
+cfg.kd = 0.5;
+cfg.ts = 0.1;
+cfg.tau = 0.5;
+cfg.min_output = 0.0;
+cfg.max_output = 100.0;
+
+PIDController pid(cfg);
+```
+
 **API summary**
 
 | Method | Purpose |
 |---|---|
 | `update(setpoint, measurement)` | Execute one control step, returns clamped output |
 | `reset()` | Clear integrator and derivative history |
+| `setConfig(config)` | Replace the whole configuration, re-validated |
 | `setGains(kp, ki, kd)` | Retune gains at runtime |
 | `setSampleTime(ts)` | Change sample period (must be `> 0`) |
 | `setDerivativeFilterTau(tau)` | Change filter time constant; `≤ 0` disables |

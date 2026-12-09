@@ -188,7 +188,15 @@ void run_noise(std::mt19937& rng) {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    int selected = 0; // 0 runs every scenario
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--test" && i + 1 < argc) {
+            selected = std::stoi(argv[++i]);
+        }
+    }
+
     std::mt19937 rng(12345u); // fixed seed -> reproducible results
 
     std::cout << std::fixed << std::setprecision(2);
@@ -200,10 +208,10 @@ int main() {
               << kMaxOut << "] %\n";
     print_rule();
 
-    run_baseline(rng);
-    run_derivative_kick(rng);
-    run_anti_windup(rng);
-    run_noise(rng);
+    if (selected == 0 || selected == 1) run_baseline(rng);
+    if (selected == 0 || selected == 2) run_derivative_kick(rng);
+    if (selected == 0 || selected == 3) run_anti_windup(rng);
+    if (selected == 0 || selected == 4) run_noise(rng);
 
     std::cout << '\n';
     print_rule();

@@ -23,3 +23,12 @@ enable_testing()
 add_executable(pid_tests tests/test_pid_controller.cpp)
 target_link_libraries(pid_tests PRIVATE pid)
 add_test(NAME pid_unit_tests COMMAND pid_tests)
+
+add_executable(pid_sim
+    src/main.cpp
+    src/thermal_plant.cpp
+    src/metrics.cpp
+    src/csv_writer.cpp
+    src/simulator.cpp
+)
+target_link_libraries(pid_sim PRIVATE pid)
