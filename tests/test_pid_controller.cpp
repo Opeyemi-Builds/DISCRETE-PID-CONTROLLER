@@ -92,3 +92,18 @@ TEST(proportional_response) {
     check(near(pid.update(10.0, 0.0), 20.0, 1e-9), "P = Kp * e", __LINE__);
     check(near(pid.update(10.0, 5.0), 10.0, 1e-9), "P follows the error", __LINE__);
 }
+
+TEST(integrator_accumulates) {
+    PidConfig cfg;
+    cfg.kp = 0.0;
+    cfg.ki = 1.0;
+    cfg.kd = 0.0;
+    cfg.ts = 0.1;
+    cfg.tau = 0.0;
+    cfg.min_output = -1e9;
+    cfg.max_output = 1e9;
+
+    PIDController pid(cfg);
+    for (int i = 0; i < 10; ++i) pid.update(1.0, 0.0);
+    check(near(pid.integral(), 1.0, 1e-9), "I = Ki*Ts*e*N", __LINE__);
+}
