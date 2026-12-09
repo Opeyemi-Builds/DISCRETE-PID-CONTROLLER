@@ -51,7 +51,10 @@ double PIDController::update(double setpoint, double measurement) {
         d_term = d_filtered_;
     }
 
-    const double output = p_term + d_term;
+    // I
+    integral_ += config_.ki * config_.ts * error;
+
+    const double output = p_term + integral_ + d_term;
 
     prev_measurement_ = measurement;
     prev_error_ = error;
